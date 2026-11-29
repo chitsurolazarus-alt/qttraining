@@ -85,12 +85,37 @@ function uuid4(): string {
     return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
 }
 
-// Public URL of the site root (the folder that contains /api).
+// Public URL of the site root (the folder that contains /api), as the visitor sees it.
+// Uses the requested URL (not the script path) so it stays correct when the site
+// is served from a sub-folder through a rewrite (e.g. /new/ behind qttraining.co.za/).
 function site_base_url(): string {
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    $dir = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/x.php'))), '/');
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/api/x.php', PHP_URL_PATH) ?: '/api/x.php';
+    $dir = rtrim(str_replace('\\', '/', dirname(dirname($path))), '/');
     return "$scheme://$host$dir";
+}
+
+// Deletes uploaded images that no content row uses any more (e.g. after a post
+// is deleted or its photo replaced). Files younger than 10 minutes are kept so an
+// upload that is still being saved is never removed.
+function cleanup_unused_uploads(): int {
+    $root = dirname(__DIR__) . '/uploads';
+    if (!is_dir($root)) return 0;
+    $refs = '';
+    foreach ([['news_posts', 'cover_image_url'], ['events', 'cover_image_url'], ['gallery_images', 'image_url'], ['event_images', 'image_url']] as [$t, $c]) {
+        try {
+            foreach (db()->query("SELECT `$c` FROM `$t` WHERE `$c` IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN) as $u) $refs .= "\n" . $u;
+        } catch (PDOException $e) { return 0; } // never delete if we can't read every table
+    }
+    $removed = 0;
+    foreach (glob($root . '/*/*') ?: [] as $file) {
+        if (!is_file($file) || !preg_match('/\.(jpe?g|png|webp|gif)$/i', $file)) continue;
+        if (filemtime($file) > time() - 600) continue;
+        $rel = basename(dirname($file)) . '/' . basename($file);
+        if (strpos($refs, '/uploads/' . $rel) === false && @unlink($file)) $removed++;
+    }
+    return $removed;
 }
 
 /*

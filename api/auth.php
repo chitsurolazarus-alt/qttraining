@@ -65,6 +65,9 @@ if ($action === 'login') {
     }
     $pdo->prepare('DELETE FROM login_attempts WHERE ip = ?')->execute([$ip]);
 
+    // Housekeeping: remove photos no longer used by any post/event/gallery item.
+    try { cleanup_unused_uploads(); } catch (Throwable $e) { error_log('QT cleanup: ' . $e->getMessage()); }
+
     session_regenerate_id(true);
     $_SESSION['admin_id'] = (int)$user['id'];
     $_SESSION['admin_email'] = $user['email'];

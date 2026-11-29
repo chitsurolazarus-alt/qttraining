@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /api/
+Disallow: /uploads/*.php
+
+Sitemap: https://qttraining.co.za/sitemap.xml

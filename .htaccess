@@ -1,0 +1,28 @@
+# QT Training website rules.
+# This folder (public_html/new) is served at https://qttraining.co.za/ by the
+# "QT Training new website" block at the top of public_html/.htaccess.
+Options -Indexes
+DirectoryIndex index.html
+ErrorDocument 404 /new/404.html
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# Anyone opening /new/... directly is sent to the clean address.
+RewriteCond %{THE_REQUEST} \s/new/([^\s?]*) [NC]
+RewriteRule ^ /%1 [R=301,L,NE]
+
+# Old WordPress addresses -> new pages (keeps Google links working).
+RewriteRule ^about-us(-[0-9]+)?/?$ /about.html [R=301,L,NC]
+RewriteRule ^contact-us/?$ /contact.html [R=301,L,NC]
+RewriteRule ^(blog|feed)/?$ /news.html [R=301,L,NC]
+RewriteRule ^(shop|cart|checkout|my-account|wishlist|compare|portfolio|product|sample-page|category|tag|author)(/.*)?$ / [R=301,L,NC]
+RewriteRule ^(the-big-design-wall-likes-pictures|new-home-decor-from-john-doerson|minimalist-japanese-inspired-furniture|creative-water-features-and-exterior|reinterprets-the-classic-bookshelf|collar-brings-back-coffee-brewing-ritual|green-interior-design-inspiration|exploring-atlantas-modern-homes)/?$ / [R=301,L,NC]
+RewriteRule ^(wp-sitemap[^/]*\.xml|sitemap_index\.xml)$ /sitemap.xml [R=301,L,NC]
+</IfModule>
+
+<IfModule mod_headers.c>
+Header always set X-Content-Type-Options "nosniff"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

@@ -51,6 +51,18 @@ assets/images/ + assets/images/thumbs/   — content photos (from qttraining.zip
    tables + admin login, writes `config.php`, then locks itself.
 3. Delete `api/install.php` afterwards (optional — it's locked anyway).
 
+### How the site is served (go-live, Nov 2026)
+
+The files live in `public_html/new/`. A block at the very top of
+`public_html/.htaccess` ("BEGIN QT Training new website") serves that folder
+at https://qttraining.co.za/ and forces https + non-www. `new/.htaccess`
+sends anyone who opens `/new/...` to the clean address, 301-redirects the old
+WordPress demo URLs (contact-us, about-us-3, blog, shop, product/...), and
+serves `404.html` for unknown pages. The old WordPress files still sit in
+`public_html` untouched but are no longer reachable; removing that block
+switches back. Uploaded images that no post/event/gallery item uses any more
+are deleted automatically (on admin login and after edits/deletes).
+
 ## Logging into the admin dashboard
 
 Go to `/admin/` and sign in with `machel@qttraining.co.za` and the password

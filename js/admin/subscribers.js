@@ -27,22 +27,54 @@ async function loadRows() {
     .order("subscribed_at", { ascending: false });
 
   if (error) {
-    tbody.innerHTML = `<tr><td colspan="2">Failed to load: ${escapeHtml(error.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="3">Failed to load: ${escapeHtml(error.message)}</td></tr>`;
     return;
   }
   rows = data || [];
   if (rows.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="2">No subscribers yet.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="3">No subscribers yet.</td></tr>';
     return;
   }
 
   tbody.innerHTML = rows.map((row) => `
-    <tr>
+    <tr data-row="${escapeHtml(row.id)}">
       <td>${escapeHtml(row.email)}</td>
       <td>${escapeHtml(formatDate(row.subscribed_at))}</td>
+      <td class="actions"><button class="btn btn-danger btn-sm" data-delete-btn>Remove</button></td>
     </tr>
   `).join("");
+
+  attachDeleteButtons(tbody, async (id) => {
+    const { error } = await supabase.from(TABLE).delete().eq("id", id);
+    if (error) {
+      tbody.insertAdjacentHTML("afterbegin", `<tr><td colspan="3">Error: ${escapeHtml(error.message)}</td></tr>`);
+      return;
+    }
+    loadRows();
+  });
 }
+
+function attachDeleteButtons(tbody, onDelete) {
+  tbody.querySelectorAll("[data-delete-btn]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (btn.dataset.confirming !== "true") {
+        btn.dataset.confirming = "true";
+        const original = btn.textContent;
+        btn.textContent = "Confirm?";
+        setTimeout(() => {
+          if (btn.dataset.confirming === "true") {
+            btn.dataset.confirming = "false";
+            btn.textContent = original;
+          }
+        }, 3000);
+        return;
+      }
+      btn.disabled = true;
+      await onDelete(btn.closest("tr").dataset.row);
+    });
+  });
+}
+
 
 exportBtn.addEventListener("click", () => {
   if (rows.length === 0) return;

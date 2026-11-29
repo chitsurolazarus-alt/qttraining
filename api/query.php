@@ -20,6 +20,8 @@ $T = TABLES[$tableName];
 $cols = $T['cols'];
 $admin = is_admin();
 
+const IMAGE_TABLES = ['news_posts', 'events', 'gallery_images', 'event_images'];
+
 function q(string $ident): string { return '`' . str_replace('`', '', $ident) . '`'; }
 
 function check_col(string $c, array $cols): string {
@@ -174,7 +176,9 @@ try {
             $where = build_where($filters, $cols, $params);
             $st = db()->prepare('UPDATE ' . q($tableName) . " SET $set" . $where);
             $st->execute($params);
-            json_out(['data' => null, 'count' => $st->rowCount()]);
+            $n = $st->rowCount();
+            if (in_array($tableName, IMAGE_TABLES, true)) cleanup_unused_uploads();
+            json_out(['data' => null, 'count' => $n]);
         }
 
         case 'delete': {
@@ -184,7 +188,9 @@ try {
             $where = build_where($filters, $cols, $params);
             $st = db()->prepare('DELETE FROM ' . q($tableName) . $where);
             $st->execute($params);
-            json_out(['data' => null, 'count' => $st->rowCount()]);
+            $n = $st->rowCount();
+            if (in_array($tableName, IMAGE_TABLES, true)) cleanup_unused_uploads();
+            json_out(['data' => null, 'count' => $n]);
         }
 
         default:
