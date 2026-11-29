@@ -2,3 +2,7 @@
 Thumbs.db
 node_modules/
 *.log
+api/config.php
+uploads/*
+!uploads/.htaccess
+!uploads/index.html

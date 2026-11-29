@@ -1,8 +1,9 @@
 # QT Training website + admin dashboard
 
-Static HTML/CSS/JS site for QT Training (Pty) Ltd, backed by Supabase
-(Auth, Postgres, Storage). No build step — every file here can be served
-as-is by any static host.
+Static HTML/CSS/JS site for QT Training (Pty) Ltd with a small PHP + MySQL
+backend (`api/`) running on the domains.co.za cPanel hosting. No build step —
+upload the files as-is. (The site originally used Supabase; it was moved off
+Supabase in Nov 2026.)
 
 ## Project structure
 
@@ -13,51 +14,47 @@ admin/                                   — admin dashboard (noindex)
 css/theme.css                            — light/dark design tokens
 css/main.css                             — public site styles
 css/admin.css                            — admin dashboard styles
-js/supabase-client.js                    — shared Supabase client (anon key)
+js/supabase-client.js                    — data client: talks to /api (kept the old name + API shape)
+api/                                     — PHP API: query.php, auth.php, upload.php, install.php, schema.sql
+uploads/                                 — images uploaded from the admin dashboard
 js/*.js                                  — per-page public site scripts
 js/admin/*.js                            — admin auth guard + CRUD scripts
 assets/logo/                             — processed logo variants, favicons
 assets/images/ + assets/images/thumbs/   — content photos (from qttraining.zip)
 ```
 
-## Supabase project
+## Backend (PHP + MySQL on cPanel)
 
-- Project ref: `krkvhkilntvkbmxtccrf` (region eu-west-1, Postgres 17)
-- Tables created: `courses`, `workshops`, `news_posts`, `events`,
-  `event_images`, `testimonials`, `gallery_images`, `enquiries`,
-  `subscribers`, `site_settings`.
-- Row-level security is enabled on every table. The public (anon) role can
-  only read published content and insert into `enquiries`/`subscribers`;
-  the authenticated role (the one admin login) has full read/write access.
-- Storage bucket `site-uploads` holds images uploaded through the admin
-  dashboard (News, Events, Gallery) — public read, authenticated write.
-- Seed data already loaded: all 13 accredited courses, all 9 Workplace
-  Power Sessions, the one client-supplied testimonial, and a 23-photo
-  gallery pointing at the processed images in `assets/images/`.
+- Database: `qttraini_website` (user `qttraini_webuser`) on the domains.co.za
+  hosting for qttraining.co.za. Schema in `api/schema.sql` — same tables as
+  before (`courses`, `workshops`, `news_posts`, `events`, `event_images`,
+  `testimonials`, `gallery_images`, `enquiries`, `subscribers`,
+  `site_settings`) plus `admin_users` and `login_attempts`.
+- `api/query.php` — one whitelisted endpoint for reads/writes. Access rules
+  replace Supabase RLS: visitors can read courses, workshops, gallery and
+  *published* news/events/testimonials, and can only insert into
+  `enquiries` (name/email/phone/message) and `subscribers` (email). The
+  logged-in admin can read/write everything.
+- `api/auth.php` — admin login/logout with PHP sessions (HttpOnly cookie),
+  bcrypt password hashes, 5-failed-attempts-per-15-minutes lockout.
+- `api/upload.php` — admin image uploads (JPG/PNG/WebP/GIF, max 10 MB) into
+  `uploads/<folder>/`. `uploads/.htaccess` blocks scripts from running there.
+- `api/config.php` holds the DB password. It is created by
+  `api/install.php`, blocked from the web by `api/.htaccess`, and must never
+  be committed (it's in `.gitignore`).
+
+### First-time setup on the hosting
+
+1. Upload everything to `public_html` (the qttraining.co.za document root).
+2. Visit `https://qttraining.co.za/api/install.php`, enter the database
+   password from domains.co.za and choose the admin password. It creates the
+   tables + admin login, writes `config.php`, then locks itself.
+3. Delete `api/install.php` afterwards (optional — it's locked anyway).
 
 ## Logging into the admin dashboard
 
-Go to `/admin/` and sign in with the admin's Supabase Auth credentials.
-
-The account already exists — created via the Supabase Auth Admin API
-(`POST /auth/v1/admin/users`, then a follow-up `PUT` to set the exact
-password and display name below) using a service-role key the user
-supplied directly for these calls, exactly as the project brief required
-(no hand-inserted `auth.users` row, no guessed credentials). Login and
-RLS access were both verified end-to-end before handoff.
-
-- **Email:** `machel@qttraining.co.za`
-- **Display name:** Machél Lombard (shown as "Logged in as Machél
-  Lombard" in the sidebar and topbar)
-- **Password:** `Qttraining@26` — **Machél should rotate this after her
-  first login** (Supabase dashboard → Authentication → Users, or set a
-  new one from within any app that supports it), since it's been shared
-  in this planning conversation and repo documentation rather than sent
-  through a private channel.
-
-The login page (`admin/index.html`) doesn't create accounts — it only signs
-in an account that already exists. There's only ever one admin account,
-so no roles table is needed — RLS just checks `auth.role() = 'authenticated'`.
+Go to `/admin/` and sign in with `machel@qttraining.co.za` and the password
+chosen during install. No passwords are stored in this repo.
 
 ## Known follow-ups / open items
 
@@ -100,9 +97,8 @@ Any static file server works, e.g.:
 npx serve .
 ```
 
-Then open `http://localhost:<port>/`. The Supabase client is loaded from
-a CDN (`@supabase/supabase-js`), so an internet connection is required
-even when running locally.
+The API needs PHP 8+ and MySQL/MariaDB, e.g. `php -S 127.0.0.1:8080 -t .`
+with a local database, then run `/api/install.php` once.
 
 ## Design system
 
@@ -169,7 +165,7 @@ instead of counting up.
 Multi-page (not a JS-routed SPA — acceptable per spec, simpler to keep
 reliable with no build step). Every admin page:
 
-- Redirects to `admin/index.html` on load if there's no active Supabase
+- Redirects to `admin/index.html` on load if there's no active PHP
   session (`requireAuth()` in `js/admin/auth-guard.js`).
 - Shows "Logged in as `<email>`" + a Log Out button in the sidebar
   footer, and the same email in the topbar.
@@ -190,7 +186,7 @@ There's no visible "Admin" link in the public nav or footer by design.
 Each public page has a small, low-opacity "THE END" link fixed to the
 bottom-right corner (`.hidden-admin-link` in `css/main.css`) that goes to
 `/admin/`. It's a discoverability choice, not a security control — actual
-protection is Supabase Auth + RLS, which apply regardless of whether the
+protection is the PHP session login + server-side access rules, which apply regardless of whether the
 link is easy to find.
 
 ## Credit
