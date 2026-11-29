@@ -124,3 +124,19 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   attempted_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_login_ip (ip, attempted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Job vacancies posted by QT Training (added Nov 2026).
+CREATE TABLE IF NOT EXISTS vacancies (
+  id              CHAR(36)     NOT NULL PRIMARY KEY,
+  title           VARCHAR(255) NOT NULL,
+  location        VARCHAR(255) NULL,
+  employment_type VARCHAR(50)  NULL,
+  description     TEXT         NULL,
+  requirements    TEXT         NULL,
+  how_to_apply    TEXT         NULL,
+  apply_email     VARCHAR(255) NULL,
+  closing_date    DATE         NULL,
+  is_published    TINYINT(1)   NOT NULL DEFAULT 0,
+  emailed_at      DATETIME     NULL,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

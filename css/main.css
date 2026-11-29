@@ -650,3 +650,18 @@ html.no-splash .welcome-splash { display: none !important; }
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+/* ---------- Vacancies ---------- */
+.vacancy-list { display: grid; gap: 22px; }
+.vacancy-card { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-md); padding: 24px 26px; box-shadow: var(--shadow-sm); scroll-margin-top: 100px; animation: vacancyIn .45s ease both; }
+.vacancy-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.vacancy-card h3 { margin: 0 0 4px; font-size: 1.25rem; }
+.vacancy-meta { color: var(--accent); font-weight: 600; font-size: .9rem; }
+.vacancy-closing { background: var(--surface-alt, rgba(242,177,52,.12)); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: .82rem; white-space: nowrap; }
+.vacancy-desc { color: var(--text-muted); margin: 0 0 14px; }
+.vacancy-card h4 { margin: 14px 0 8px; font-size: .95rem; }
+.vacancy-reqs { margin: 0 0 14px; padding-left: 20px; color: var(--text-muted); }
+.vacancy-reqs li { margin-bottom: 4px; }
+.vacancy-apply { border-top: 1px dashed var(--border); padding-top: 14px; margin-top: 6px; }
+.vacancy-apply p { margin: 0 0 12px; }
+@keyframes vacancyIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

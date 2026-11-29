@@ -16,6 +16,7 @@ $tableName = $req['table'] ?? '';
 $action = $req['action'] ?? 'select';
 
 if (!isset(TABLES[$tableName])) json_error("Unknown table: $tableName", 404);
+try { ensure_schema(); } catch (Throwable $e) { error_log('QT ensure_schema: ' . $e->getMessage()); }
 $T = TABLES[$tableName];
 $cols = $T['cols'];
 $admin = is_admin();

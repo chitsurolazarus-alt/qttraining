@@ -137,7 +137,7 @@ const TABLES = [
     ],
     'news_posts' => [
         'pk' => 'id',
-        'cols' => ['id'=>'s','title'=>'s','slug'=>'s','excerpt'=>'s','body'=>'s','cover_image_url'=>'s','published_at'=>'d','is_published'=>'b','created_at'=>'t'],
+        'cols' => ['id'=>'s','title'=>'s','slug'=>'s','excerpt'=>'s','body'=>'s','cover_image_url'=>'s','published_at'=>'d','is_published'=>'b','emailed_at'=>'t','created_at'=>'t'],
         'public_select' => 'published',
     ],
     'events' => [
@@ -169,6 +169,11 @@ const TABLES = [
         'pk' => 'id',
         'cols' => ['id'=>'s','email'=>'s','subscribed_at'=>'t'],
         'public_insert' => ['email'],
+    ],
+    'vacancies' => [
+        'pk' => 'id',
+        'cols' => ['id'=>'s','title'=>'s','location'=>'s','employment_type'=>'s','description'=>'s','requirements'=>'s','how_to_apply'=>'s','apply_email'=>'s','closing_date'=>'d','is_published'=>'b','emailed_at'=>'t','created_at'=>'t'],
+        'public_select' => 'published',
     ],
     'site_settings' => [
         'pk' => 'key',
@@ -203,4 +208,74 @@ function cast_in($v, string $type) {
             return $ts === false ? null : gmdate('Y-m-d H:i:s', $ts);
         default: return is_scalar($v) ? (string)$v : json_encode($v);
     }
+}
+
+/*
+ * Schema upgrades for databases created by an older install.php.
+ * Safe to run any number of times (checks before changing anything).
+ */
+function ensure_schema(): void {
+    static $done = false;
+    $marker = __DIR__ . '/.schema-v2';
+    if ($done || is_file($marker)) { $done = true; return; }
+    $pdo = db();
+    $has = function (string $table, ?string $col = null) use ($pdo): bool {
+        if ($col === null) {
+            $st = $pdo->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
+            $st->execute([$table]);
+        } else {
+            $st = $pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+            $st->execute([$table, $col]);
+        }
+        return (int)$st->fetchColumn() > 0;
+    };
+    if (!$has('vacancies')) {
+        $sql = file_get_contents(__DIR__ . '/schema.sql');
+        if (preg_match('/CREATE TABLE IF NOT EXISTS vacancies.*?;/s', $sql, $m)) $pdo->exec($m[0]);
+    }
+    if (!$has('news_posts', 'emailed_at')) $pdo->exec('ALTER TABLE news_posts ADD COLUMN emailed_at DATETIME NULL');
+    if (!$has('subscribers', 'unsubscribe_token')) {
+        $pdo->exec('ALTER TABLE subscribers ADD COLUMN unsubscribe_token CHAR(32) NULL, ADD UNIQUE KEY uq_sub_token (unsubscribe_token)');
+    }
+    @file_put_contents($marker, date('c'));
+    $done = true;
+}
+
+/* ---------- Email (uses the hosting's own mail server via PHP mail()) ---------- */
+
+function mail_from_address(): string {
+    global $CONFIG;
+    if (!empty($CONFIG['mail_from'])) return $CONFIG['mail_from'];
+    $host = preg_replace('/^www\./', '', strtolower($_SERVER['HTTP_HOST'] ?? 'qttraining.co.za'));
+    $host = preg_replace('/:\d+$/', '', $host);
+    return 'noreply@' . $host;
+}
+
+function reply_to_address(): string {
+    try {
+        $v = db()->query("SELECT `value` FROM site_settings WHERE `key` = 'email'")->fetchColumn();
+        if ($v && filter_var($v, FILTER_VALIDATE_EMAIL)) return $v;
+    } catch (Throwable $e) {}
+    return 'machel@qttraining.co.za';
+}
+
+/** Sends one HTML + plain-text email. Returns true if the mail server accepted it. */
+function send_email(string $to, string $subject, string $html, string $text, array $extraHeaders = []): bool {
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
+    $from = mail_from_address();
+    $boundary = 'qt_' . bin2hex(random_bytes(8));
+    $headers = array_merge([
+        'From: QT Training <' . $from . '>',
+        'Reply-To: ' . reply_to_address(),
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/alternative; boundary="' . $boundary . '"',
+        'X-Mailer: QT Training website',
+    ], $extraHeaders);
+    $body = "--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+          . chunk_split(base64_encode($text))
+          . "--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+          . chunk_split(base64_encode($html))
+          . "--$boundary--\r\n";
+    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    return @mail($to, $encodedSubject, $body, implode("\r\n", $headers), '-f' . $from);
 }

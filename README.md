@@ -63,6 +63,21 @@ serves `404.html` for unknown pages. The old WordPress files still sit in
 switches back. Uploaded images that no post/event/gallery item uses any more
 are deleted automatically (on admin login and after edits/deletes).
 
+### Vacancies + newsletter emails (added Nov 2026)
+
+- **Vacancies** (`admin/vacancies.html` → public `vacancies.html`): QT Training
+  posts its own job openings. Unticked "Published" = draft awaiting approval.
+  Vacancies past their closing date disappear from the site automatically.
+  Applicants apply by email (no CVs are stored on the website).
+- **Newsletter emails** (`api/notify.php`): when a news post or vacancy is
+  saved as Published with "Email … to subscribers" ticked, every subscriber
+  gets one branded email (sent once per item, via the hosting's mail server
+  as `noreply@qttraining.co.za`, replies go to the Settings email or
+  machel@qttraining.co.za). Every email has an unsubscribe link
+  (`api/unsubscribe.php`) and one-click List-Unsubscribe headers.
+- Older databases are upgraded automatically on first use (`ensure_schema()`
+  in `api/bootstrap.php`; marker file `api/.schema-v2`).
+
 ## Logging into the admin dashboard
 
 Go to `/admin/` and sign in with `machel@qttraining.co.za` and the password

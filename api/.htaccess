@@ -1,5 +1,5 @@
 # Never serve secrets, SQL or seed data directly.
-<FilesMatch "^(config\.php|config\.sample\.php|bootstrap\.php|schema\.sql|seed\.json)$">
+<FilesMatch "^(config\.php|config\.sample\.php|bootstrap\.php|schema\.sql|seed\.json|\.schema-v2)$">
   Require all denied
 </FilesMatch>
 Options -Indexes

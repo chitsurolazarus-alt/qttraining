@@ -1,6 +1,7 @@
 import { supabase } from "../supabase-client.js";
 import { requireAuth, attachLogout, attachSidebarToggle, showAdminEmail } from "./auth-guard.js";
 import { uploadImage } from "./storage-upload.js";
+import { emailSubscribers, showNotice } from "./notify.js";
 
 attachLogout("[data-logout-btn]");
 attachSidebarToggle();
@@ -41,6 +42,17 @@ form.title.addEventListener("input", () => {
   if (!slugTouched) form.slug.value = slugify(form.title.value);
 });
 
+const emailNote = document.querySelector("[data-email-note]");
+let editingEmailedAt = null;
+function setEmailState(emailedAt) {
+  editingEmailedAt = emailedAt || null;
+  form.email_subscribers.disabled = !!emailedAt;
+  form.email_subscribers.checked = !emailedAt;
+  emailNote.textContent = emailedAt
+    ? "Already emailed to subscribers on " + new Date(emailedAt).toLocaleString("en-ZA") + "."
+    : "Sent once, the first time it's saved as Published.";
+}
+
 function openPanel() { form.classList.add("open"); }
 function closePanel() {
   form.classList.remove("open");
@@ -54,7 +66,7 @@ function closePanel() {
   status.className = "form-status";
 }
 
-addBtn.addEventListener("click", () => { form.reset(); form.id.value = ""; slugTouched = false; openPanel(); });
+addBtn.addEventListener("click", () => { form.reset(); form.id.value = ""; slugTouched = false; setEmailState(null); openPanel(); });
 cancelBtn.addEventListener("click", closePanel);
 
 async function loadRows() {
@@ -74,7 +86,7 @@ async function loadRows() {
 
   tbody.innerHTML = data.map((row) => `
     <tr data-row="${row.id}">
-      <td>${escapeHtml(row.title)}</td>
+      <td>${escapeHtml(row.title)}${row.emailed_at ? '<br><small style="color:var(--text-muted)">Emailed to subscribers</small>' : ""}</td>
       <td>${escapeHtml(row.published_at || "&mdash;")}</td>
       <td><span class="badge ${row.is_published ? "yes" : "no"}">${row.is_published ? "Published" : "Draft"}</span></td>
       <td class="actions">
@@ -98,6 +110,7 @@ async function loadRows() {
       form.body.value = row.body || "";
       form.cover_image_url.value = row.cover_image_url || "";
       showPreview(row.cover_image_url || null);
+      setEmailState(row.emailed_at);
       uploadNote.textContent = row.cover_image_url ? "Current image will be kept unless you choose a new file." : "";
       form.is_published.checked = !!row.is_published;
       openPanel();
@@ -158,15 +171,23 @@ form.addEventListener("submit", async (e) => {
       is_published: form.is_published.checked,
     };
 
-    const id = form.id.value;
-    const query = id
-      ? supabase.from(TABLE).update(payload).eq("id", id)
-      : supabase.from(TABLE).insert(payload);
+    let id = form.id.value;
+    if (id) {
+      const { error } = await supabase.from(TABLE).update(payload).eq("id", id);
+      if (error) throw error;
+    } else {
+      const { data, error } = await supabase.from(TABLE).insert(payload);
+      if (error) throw error;
+      id = Array.isArray(data) ? data[0] : null;
+    }
 
-    const { error } = await query;
-    if (error) throw error;
-
+    const wantsEmail = form.email_subscribers.checked && !form.email_subscribers.disabled && payload.is_published && !editingEmailedAt;
     closePanel();
+    if (wantsEmail && id) {
+      showNotice("Saved. Emailing subscribers\u2026");
+      const result = await emailSubscribers("news", id);
+      showNotice(result.message, !result.ok);
+    }
     loadRows();
   } catch (err) {
     status.textContent = "Error: " + err.message;
