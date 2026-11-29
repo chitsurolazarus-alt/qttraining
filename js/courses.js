@@ -23,19 +23,21 @@ function renderGroups(courses) {
 
   let html = "";
   byCategory.forEach((items, category) => {
+    // Only show the Credits column when at least one course in the group has credits.
+    const showCredits = items.some((c) => c.credits !== null && c.credits !== undefined && c.credits !== "" && Number(c.credits) > 0);
     html += `<div class="course-group">
       <h3>${escapeHtml(category)}</h3>
       <table class="course-table">
         <thead>
-          <tr><th>Qualification</th><th>ID / Code</th><th>NQF Level</th><th>Credits</th></tr>
+          <tr><th>Qualification</th><th>ID / Code</th><th>NQF Level</th>${showCredits ? "<th>Credits</th>" : ""}</tr>
         </thead>
         <tbody>
           ${items.map((c) => `
             <tr>
               <td>${escapeHtml(c.title)}</td>
-              <td>${escapeHtml(c.code)}</td>
-              <td><span class="pill">NQF ${escapeHtml(c.nqf_level)}</span></td>
-              <td>${escapeHtml(c.credits)}</td>
+              <td>${c.code ? escapeHtml(c.code) : '<span style="color:var(--text-muted)">&mdash;</span>'}</td>
+              <td>${c.nqf_level ? `<span class="pill">NQF ${escapeHtml(c.nqf_level)}</span>` : ""}</td>
+              ${showCredits ? `<td>${c.credits ? escapeHtml(c.credits) : ""}</td>` : ""}
             </tr>
           `).join("")}
         </tbody>

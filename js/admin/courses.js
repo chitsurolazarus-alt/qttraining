@@ -123,9 +123,9 @@ form.addEventListener("submit", async (e) => {
   const payload = {
     category: form.category.value.trim(),
     title: form.title.value.trim(),
-    code: form.code.value.trim(),
+    code: form.code.value.trim() || null,
     nqf_level: Number(form.nqf_level.value),
-    credits: Number(form.credits.value),
+    credits: form.credits.value === "" ? null : Number(form.credits.value),
     sort_order: Number(form.sort_order.value) || 0,
     description: form.description.value.trim() || null,
   };
